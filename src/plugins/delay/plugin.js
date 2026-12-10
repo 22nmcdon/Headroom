@@ -43,7 +43,7 @@ export const ECHO_MORE = ['diffusion', 'offset', 'duck'];
 /** When the repeats come and how many, what each pass does to them, and the machine's own drift. */
 const ECHO_GROUPS = [
   { title: 'When', knobs: ['time', 'feedback', 'mix'] },
-  { title: 'The repeat path', knobs: ['tone', 'lowCut'] },
+  { title: 'The repeat path', tab: 'Path', knobs: ['tone', 'lowCut'] },
   { title: 'Machine', knobs: ['wow', 'flutter'] },
 ];
 
@@ -288,7 +288,7 @@ export class EchoPlugin extends PluginFace {
         </div>`;
     }).join('');
     foldMore(this.el.querySelector('#echoKnobs'), ECHO_MORE);
-    groupKnobs(this.el.querySelector('#echoKnobs'), ECHO_GROUPS);
+    groupKnobs(this.el.querySelector('#echoKnobs'), ECHO_GROUPS, { tabs: true });
     this.syncKnobs();
   }
 

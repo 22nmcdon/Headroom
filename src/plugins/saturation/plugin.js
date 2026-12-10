@@ -305,10 +305,10 @@ export class HeatPlugin extends PluginFace {
     // The curve's own knobs, under the curve's name: what they are depends
     // on which curve it is, which is the point of the switch above them.
     groupKnobs(this.el.querySelector('#heatKnobs'), [
-      { title: 'Into the curve', knobs: ['drive'] },
-      { title: CURVES[this.settings.mode]?.label ?? 'The curve', knobs: ['bias', 'hardness', 'speed', 'bloom', 'core', 'amount', 'folds', 'bits', 'hold', 'dither'] },
-      { title: 'Out of it', knobs: ['tone', 'mix'] },
-    ]);
+      { title: 'Into the curve', tab: 'Drive', knobs: ['drive'] },
+      { title: CURVES[this.settings.mode]?.label ?? 'The curve', tab: 'Curve', knobs: ['bias', 'hardness', 'speed', 'bloom', 'core', 'amount', 'folds', 'bits', 'hold', 'dither'] },
+      { title: 'Out of it', tab: 'Out', knobs: ['tone', 'mix'] },
+    ], { tabs: true });
     this.syncKnobs();
   }
 

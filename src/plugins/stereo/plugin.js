@@ -50,10 +50,10 @@ export const STEREO_MORE = ['asymmetry', 'widenDelay', 'widenCents'];
 
 /** Width band by band, the bottom on its own, width made from nothing, and where it all sits. */
 const STEREO_GROUPS = [
-  { title: 'Width by band', knobs: ['low', 'mid', 'high', 'lowMid', 'midHigh'] },
-  { title: 'The bottom', knobs: ['monoBelow', 'shuffle'] },
-  { title: 'Widener', knobs: ['widenAmount'] },
-  { title: 'Where it sits', knobs: ['pan', 'panL', 'panR', 'rotate'] },
+  { title: 'Width by band', tab: 'Width', knobs: ['low', 'mid', 'high', 'lowMid', 'midHigh'] },
+  { title: 'The bottom', tab: 'Bottom', knobs: ['monoBelow', 'shuffle'] },
+  { title: 'Widener', tab: 'Side', knobs: ['widenAmount'] },
+  { title: 'Where it sits', tab: 'Place', knobs: ['pan', 'panL', 'panR', 'rotate'] },
 ];
 
 const STEREO_KNOBS = [
@@ -353,7 +353,7 @@ export class StereoPlugin extends PluginFace {
         </div>`;
     }).join('');
     foldMore(this.el.querySelector('#stereoKnobs'), STEREO_MORE);
-    groupKnobs(this.el.querySelector('#stereoKnobs'), STEREO_GROUPS);
+    groupKnobs(this.el.querySelector('#stereoKnobs'), STEREO_GROUPS, { tabs: true });
     this.syncKnobs();
   }
 

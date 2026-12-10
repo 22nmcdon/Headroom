@@ -342,15 +342,16 @@ export function dressKnobs(root) {
  * The cards are inside the deck, so the listener the face hung on it still
  * hears every knob.
  */
-export function groupKnobs(deck, groups) {
+export function groupKnobs(deck, groups, { tabs = false } = {}) {
   if (!deck) return;
   const loose = new Map([...deck.querySelectorAll(':scope > .knob')]
     .map((knob) => [knob.querySelector('[data-dial]')?.dataset.dial, knob]));
   if (!loose.size) return;
 
-  const card = ({ title = '', note = '' }, knobs) => {
+  const card = ({ title = '', note = '', tab = '' }, knobs) => {
     const group = document.createElement('div');
     group.className = 'knob-group';
+    group.dataset.tab = tab || title || 'Other';
     group.setAttribute('role', 'group');
     if (title) group.setAttribute('aria-label', title);
     group.style.setProperty('--n', knobs.length);
@@ -373,6 +374,112 @@ export function groupKnobs(deck, groups) {
   const more = deck.querySelector(':scope > .knob-more');
   if (more) more.before(...cards);
   else deck.append(...cards);
+
+  deck.querySelector(':scope > .knob-tabs')?.remove();
+  deck.classList.toggle('is-tabbed', tabs && cards.length > 1);
+  if (tabs && cards.length > 1) tabKnobs(deck, cards);
+  watchDeck(deck);
+}
+
+/* ---------- group tabs, on a phone ---------- */
+
+/** Which tab each deck is on, kept across the face writing its deck again. */
+const tabChosen = new WeakMap();
+
+/**
+ * One group at a time, on a phone.
+ *
+ * A face with more knobs than a phone screen holds - the stereo plugin's
+ * twelve and its selectors need about 680px against the 484 a phone has -
+ * would otherwise be scrolled through. Tabs show one group at a time, and a
+ * gold dot on a tab says something in that group is off where it rests, so
+ * nothing set in a group you are not looking at is set out of sight.
+ *
+ * The strip is drawn on every screen and shown only on a narrow one, where
+ * the stylesheet also hides every group but the chosen one; on anything
+ * wider all the groups sit together and the strip is not there.
+ */
+function tabKnobs(deck, cards) {
+  const strip = document.createElement('div');
+  strip.className = 'knob-tabs';
+  strip.setAttribute('role', 'tablist');
+  strip.setAttribute('aria-label', 'Knob groups');
+  strip.innerHTML = cards.map((group) => `<button class="knob-tab" type="button" role="tab"`
+    + ` data-tab="${group.dataset.tab}" aria-selected="false">${group.dataset.tab}</button>`).join('');
+  deck.prepend(strip);
+
+  strip.addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-tab]');
+    if (!tab) return;
+    tabChosen.set(deck, tab.dataset.tab);
+    showTab(deck);
+  });
+  // Left and right move along the strip, the way a tab list is walked.
+  strip.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const all = [...strip.querySelectorAll('[data-tab]')];
+    const at = all.indexOf(document.activeElement);
+    if (at < 0) return;
+    const next = all[(at + (event.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
+    event.preventDefault();
+    next.focus();
+    next.click();
+  });
+  showTab(deck);
+}
+
+function showTab(deck) {
+  const cards = [...deck.querySelectorAll(':scope > .knob-group')];
+  const wanted = tabChosen.get(deck);
+  // A group this mode does not have - a reverb space with no character
+  // knobs - falls back to the first, without forgetting what was chosen.
+  const on = cards.some((group) => group.dataset.tab === wanted) ? wanted : cards[0]?.dataset.tab;
+  for (const group of cards) group.classList.toggle('is-shown', group.dataset.tab === on);
+  for (const tab of deck.querySelectorAll(':scope > .knob-tabs [data-tab]')) {
+    const chosen = tab.dataset.tab === on;
+    tab.setAttribute('aria-selected', String(chosen));
+    tab.tabIndex = chosen ? 0 : -1;
+  }
+}
+
+/** Whether a dial is off where it rests, allowing for the dial's own step. */
+function offRest(dial) {
+  if (!dial || dial.dataset.rest === undefined) return false;
+  const step = Number(dial.step);
+  const slack = step > 0 ? step / 2 : 1e-9;
+  return Math.abs(Number(dial.value) - Number(dial.dataset.rest)) > slack;
+}
+
+/** Gold on every knob off its rest, and on the tab of any group holding one. */
+function markMoved(deck) {
+  for (const knob of deck.querySelectorAll('.knob')) {
+    const moved = offRest(knob.querySelector('.knob-dial'));
+    if (knob.classList.contains('is-moved') !== moved) knob.classList.toggle('is-moved', moved);
+  }
+  for (const tab of deck.querySelectorAll(':scope > .knob-tabs [data-tab]')) {
+    const group = [...deck.querySelectorAll(':scope > .knob-group')]
+      .find((one) => one.dataset.tab === tab.dataset.tab);
+    const moved = !!group?.querySelector('.knob.is-moved');
+    if (tab.classList.contains('is-moved') !== moved) tab.classList.toggle('is-moved', moved);
+  }
+}
+
+/**
+ * Keep what a deck says about itself - the More row's values, which knobs
+ * and groups are off their rest - in step with its readouts. Every face
+ * rewrites a knob's readout when its value moves, however it was moved, so
+ * that is what is watched rather than every face having to say so.
+ */
+const watched = new WeakSet();
+function watchDeck(deck) {
+  readMore(deck);
+  markMoved(deck);
+  if (watched.has(deck)) return;
+  watched.add(deck);
+  new MutationObserver(() => {
+    readMore(deck);
+    markMoved(deck);
+  }).observe(deck, { subtree: true, childList: true, characterData: true });
 }
 
 /* ---------- the More row ---------- */
@@ -383,7 +490,6 @@ export function groupKnobs(deck, groups) {
  * of space - and the row a person opened should still be open after it.
  */
 const moreOpen = new WeakMap();
-const moreWatched = new WeakSet();
 
 /**
  * Tuck a deck's rarely used knobs behind a More row.
@@ -423,16 +529,7 @@ export function foldMore(deck, ids) {
     moreOpen.set(deck, open);
     showMore(more, open);
   });
-  readMore(deck);
-
-  // The readouts are rewritten by the face whenever a value moves; the row
-  // follows them rather than every face having to remember to tell it.
-  if (!moreWatched.has(deck)) {
-    moreWatched.add(deck);
-    new MutationObserver(() => readMore(deck)).observe(deck, {
-      subtree: true, childList: true, characterData: true,
-    });
-  }
+  watchDeck(deck);
 }
 
 function showMore(more, open) {
@@ -447,9 +544,7 @@ function readMore(deck) {
   const html = [...deck.querySelectorAll(':scope > .knob-more .knob')].map((knob) => {
     const name = knob.querySelector('.knob-name')?.textContent.trim() ?? '';
     const value = knob.querySelector('output.knob-value')?.textContent.trim() ?? '';
-    const dial = knob.querySelector('.knob-dial');
-    const moved = dial && dial.dataset.rest !== undefined
-      && Math.abs(Number(dial.value) - Number(dial.dataset.rest)) > 1e-9;
+    const moved = offRest(knob.querySelector('.knob-dial'));
     return `<span class="knob-more-one${moved ? ' is-moved' : ''}">${name} ${value}</span>`;
   }).join('');
   if (read.innerHTML !== html) read.innerHTML = html;

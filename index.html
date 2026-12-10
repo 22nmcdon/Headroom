@@ -161,6 +161,17 @@
           <button class="face-tool face-match" type="button" id="gainMatch" aria-pressed="false" hidden
                   title="Gain match: hear both sides at the loudness of the loop">Match</button>
         </div>
+        <!-- On a phone, the face one half at a time: its displays, or its
+             knobs, with the one reading worth watching beside the switch so
+             neither half hides what a change did. Moved under the face's
+             title strip by the shell; not shown above 600px. -->
+        <div class="face-view" id="faceView" hidden>
+          <span class="face-view-switch" role="radiogroup" aria-label="Show">
+            <button class="face-view-btn" type="button" role="radio" data-face-view="display" aria-checked="false">Display</button>
+            <button class="face-view-btn" type="button" role="radio" data-face-view="knobs" aria-checked="true">Knobs</button>
+          </span>
+          <span class="face-view-read"></span>
+        </div>
         <div class="surface" id="surface" hidden></div>
       </div>
 

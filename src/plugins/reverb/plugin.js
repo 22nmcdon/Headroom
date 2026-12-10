@@ -271,7 +271,7 @@ export class VerbPlugin extends PluginFace {
         </div>`;
     }).join('');
     foldMore(this.el.querySelector('#verbKnobs'), VERB_MORE);
-    groupKnobs(this.el.querySelector('#verbKnobs'), VERB_GROUPS);
+    groupKnobs(this.el.querySelector('#verbKnobs'), VERB_GROUPS, { tabs: true });
     this.syncKnobs();
   }
 

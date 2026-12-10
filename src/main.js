@@ -563,6 +563,8 @@ async function openTool() {
     },
   });
   ui.toolId = ui.mode;
+  // On a phone, whichever half of this tool was last looked at.
+  setView(viewOf(ui.mode), { keep: false });
   return ui.tool;
 }
 
@@ -660,6 +662,7 @@ async function putExercise() {
 // are out of the document for a moment, and a lookup by id finds nothing.
 const FACE_TOOLS = document.querySelector('#faceTools');
 const PRESET = FACE_TOOLS.querySelector('#facePreset');
+const FACE_VIEW = document.querySelector('#faceView');
 
 const faceTools = {
   history: makeHistory(),
@@ -709,6 +712,68 @@ function mountFaceTools() {
   const name = head?.querySelector('.plugin-name');
   if (name && PRESET.previousElementSibling !== name) name.after(PRESET);
   if (!name && PRESET.parentElement !== tools) tools.prepend(PRESET);
+}
+
+/* ---------- display or knobs, on a phone ---------- */
+
+const VIEW_KEY = 'headroom.faceView';
+
+/** Display or Knobs, per tool: the half of the face last looked at. */
+function viewOf(mode) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}')?.[mode];
+    return saved === 'display' ? 'display' : 'knobs';
+  } catch {
+    return 'knobs';
+  }
+}
+
+function setView(view, { keep = true } = {}) {
+  $('#surface').dataset.view = view;
+  for (const button of FACE_VIEW.querySelectorAll('[data-face-view]')) {
+    button.setAttribute('aria-checked', String(button.dataset.faceView === view));
+  }
+  if (!keep) return;
+  try {
+    const all = JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}') ?? {};
+    all[ui.mode] = view;
+    localStorage.setItem(VIEW_KEY, JSON.stringify(all));
+  } catch { /* private window: it is only a preference */ }
+}
+
+/**
+ * Put the Display | Knobs row under the face's title strip, and sort the
+ * face's own parts into the two halves it switches between.
+ *
+ * Every face is a title strip, then the parts that draw what the sound is
+ * doing, then the parts that change it - so a part with a picture and no knob
+ * in it is display, and anything else is knobs. Done here rather than in
+ * twelve faces, and again whenever a face draws itself afresh, which the
+ * compressor does whenever its family changes.
+ */
+function mountFaceView() {
+  const plugin = $('#surface .plugin');
+  const head = plugin?.querySelector(':scope > .plugin-head');
+  if (!head) {
+    FACE_VIEW.hidden = true;
+    if (FACE_VIEW.parentElement !== $('.surface-wrap')) $('.surface-wrap').append(FACE_VIEW);
+    return;
+  }
+  FACE_VIEW.hidden = false;
+  if (head.nextElementSibling !== FACE_VIEW) head.after(FACE_VIEW);
+  for (const part of plugin.children) {
+    if (part === head || part === FACE_VIEW || part.dataset.part) continue;
+    part.dataset.part = part.querySelector('canvas') && !part.querySelector('.knob') ? 'display' : 'knobs';
+  }
+}
+
+/** Whether the face has been drawn afresh since the row and the halves were placed. */
+function viewMounted() {
+  const plugin = $('#surface .plugin');
+  if (!plugin) return true;
+  return FACE_VIEW.previousElementSibling?.classList.contains('plugin-head')
+    && FACE_VIEW.parentElement === plugin
+    && !plugin.querySelector(':scope > :not(.plugin-head):not(#faceView):not([data-part])');
 }
 
 function noteChange() {
@@ -894,9 +959,22 @@ function syncMatch() {
  * its own - a new sample restarts the loop, an exercise renames the other
  * side - and two records of one state are two answers to one question.
  */
+/**
+ * The face's own reading, beside the Display | Knobs switch on a phone: what
+ * it is doing right now (the gain it is holding, the correlation), then the
+ * summary of what it is set to.
+ */
+function syncReading() {
+  const reading = [...document.querySelectorAll('#surface .plugin-head :is(.plugin-trim, .plugin-read)')]
+    .map((part) => part.textContent.trim()).filter(Boolean).join(' · ');
+  const read = FACE_VIEW.querySelector('.face-view-read');
+  if (read.textContent !== reading) read.textContent = reading;
+}
+
 function syncTransport() {
   const face = ui.tool;
   syncMatch();
+  syncReading();
   $('#play').textContent = face?.isPlaying?.() ? 'Stop' : 'Play';
 
   const heard = face?.heard?.() ?? 'mine';
@@ -2117,7 +2195,12 @@ function wire() {
   });
   new MutationObserver(() => {
     if (!FACE_TOOLS.isConnected || !FACE_TOOLS.closest('.plugin-head')) mountFaceTools();
+    if (!viewMounted()) mountFaceView();
   }).observe($('#surface'), { childList: true, subtree: true });
+  FACE_VIEW.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-face-view]');
+    if (button) setView(button.dataset.faceView);
+  });
   FACE_TOOLS.querySelector('#gainMatch').addEventListener('click', () => {
     const match = ui.tool?.gainMatch?.();
     if (!match?.offered) return;
@@ -2143,6 +2226,7 @@ function wire() {
   // unless something moved.
   setInterval(() => {
     if (ui.view === 'tools' && !ui.learning && !document.hidden) syncTransport();
+    else if (ui.view === 'tools' && !document.hidden) syncReading();
   }, 300);
   $('#drillClean').addEventListener('click', (e) => {
     setClean(e.currentTarget.getAttribute('aria-pressed') !== 'true');

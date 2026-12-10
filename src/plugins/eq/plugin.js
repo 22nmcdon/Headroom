@@ -806,6 +806,11 @@ export class EQPlugin extends PluginFace {
     // land after it has been torn down, and writing to elements that are no
     // longer in the page is how a clean handover throws.
     if (this.gone) return;
+    // The summary is worked out from the bands, not the picture, so it is
+    // written whether or not there is a canvas to draw on: on a phone's
+    // Knobs view the display is hidden, and the summary is what is left to
+    // say what a change did.
+    this.writeReadout();
     const ready = readyCanvas(this.canvas);
     if (!ready) return;
     const { c, width, height } = ready;
@@ -819,7 +824,6 @@ export class EQPlugin extends PluginFace {
     this.drawCurve(c, width, height, this.bands, ink.accent, 2.5);
     this.drawNodes(c, width, height, ink);
     this.drawLevels(ink);
-    this.writeReadout();
   }
 
   drawGrid(c, width, height, ink) {

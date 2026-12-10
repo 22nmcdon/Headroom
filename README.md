@@ -344,6 +344,19 @@ rather than going missing. The cards are inside the deck, so nothing about how
 a face hears its knobs changed. The EQ, the level and Align have three knobs
 or fewer and stay as they are.
 
+On a phone (under 600px) the face is shown **one half at a time**: a
+**Display | Knobs** switch under the title strip, the half last looked at
+remembered per tool. Beside the switch is the face's own reading — the gain
+it is holding, the correlation and mono cost, the harmonic total, the
+loudness, whatever that face reports — so the half you are not looking at
+still says what a change did. The halves are sorted by the shell, not by the
+faces: a part with a picture and no knob in it is display, anything else is
+knobs. The four busiest faces — reverb, delay, saturation and stereo — show
+their groups as **tabs**, one at a time, with a gold dot on a tab whose group
+holds a knob off where it rests and the moved values drawn in gold. Above
+600px none of this is there, and the face is shown whole
+(`tests/browser/halves.mjs`).
+
 Under five of the decks is a **More** row: the compressor's lookahead and
 range, the gate's hysteresis, the reverb's early reflections and shimmer, the
 delay's diffusion, offset and duck, and the stereo plugin's lean and widener
